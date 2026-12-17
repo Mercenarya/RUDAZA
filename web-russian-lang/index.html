@@ -48,6 +48,11 @@
               📊 Lịch sử & Thống kê
             </button>
           </li>
+          <li>
+            <button class="nav-tab-btn" data-tab="system">
+              🛠️ Tài liệu & Hệ thống
+            </button>
+          </li>
         </ul>
       </nav>
     </div>
@@ -106,18 +111,30 @@
 
     <!-- TAB 2: PRACTICE & QUIZ -->
     <section id="tab-practice" class="tab-content">
-      <!-- Export Banner -->
-      <div class="csv-export-banner">
-        <div class="csv-export-info">
-          <h4>📥 Tính năng Xuất kết quả bài làm ra CSV</h4>
-          <p>Tải kết quả làm bài dạng bảng chuẩn UTF-8 (mở tốt trên Excel và Google Sheets) để lưu nhật ký học tập cá nhân.</p>
-        </div>
-        <button class="flat-btn flat-btn-success" onclick="exportCurrentQuizCSV()">
-          📊 Xuất kết quả CSV hiện tại
+      <!-- Practice Sub-Mode Switcher -->
+      <div class="practice-mode-switcher">
+        <button class="practice-mode-btn active" id="pmodeBtnQuiz" onclick="switchPracticeMode('quiz')">
+          📝 Trắc nghiệm ngữ pháp (Quiz)
+        </button>
+        <button class="practice-mode-btn" id="pmodeBtnWriting" onclick="switchPracticeMode('writing')">
+          ✍️ Luyện dịch & Sửa lỗi văn bản (AI Agent)
         </button>
       </div>
 
-      <!-- Controls -->
+      <!-- SUB-MODE A: QUIZ -->
+      <div id="practiceQuizMode">
+        <!-- Export Banner -->
+        <div class="csv-export-banner">
+          <div class="csv-export-info">
+            <h4>📥 Tính năng Xuất kết quả bài làm ra CSV</h4>
+            <p>Tải kết quả làm bài dạng bảng chuẩn UTF-8 (mở tốt trên Excel và Google Sheets) để lưu nhật ký học tập cá nhân.</p>
+          </div>
+          <button class="flat-btn flat-btn-success" onclick="exportCurrentQuizCSV()">
+            📊 Xuất kết quả CSV hiện tại
+          </button>
+        </div>
+
+        <!-- Controls -->
       <div class="quiz-controls-bar">
         <div class="filter-group">
           <label for="quizFilterSelect" style="font-weight: 700; color: #2c3e50;">Lọc theo cấp độ:</label>
@@ -197,6 +214,84 @@
           <button class="flat-btn flat-btn-outline" onclick="switchTab('roadmap')">
             📚 Quay về trang Lộ trình
           </button>
+        </div>
+      </div>
+      </div> <!-- END practiceQuizMode -->
+
+      <!-- SUB-MODE B: WRITING & TRANSLATION PRACTICE (AI AGENT) -->
+      <div id="practiceWritingMode" style="display: none;">
+        <div class="csv-export-banner">
+          <div class="csv-export-info">
+            <h4>✍️ Agent Luyện Văn Bản Tiếng Nga (Dịch Việt ➔ Nga & Chấm Lỗi Ngữ Pháp)</h4>
+            <p>Hệ thống lấy ngẫu nhiên câu tiếng Việt mẫu theo trình độ, bạn tự dịch sang tiếng Nga và AI Agent sẽ soi từng lỗi Cách, Giống, Thể động từ.</p>
+          </div>
+          <button class="flat-btn flat-btn-success" onclick="exportWritingHistoryCSV()">
+            📥 Xuất kết quả luyện dịch CSV
+          </button>
+        </div>
+
+        <div class="quiz-controls-bar">
+          <div class="filter-group">
+            <label for="writingLevelSelect" style="font-weight: 700; color: #2c3e50;">Trình độ câu mẫu:</label>
+            <select id="writingLevelSelect" class="flat-select" onchange="loadRandomWritingPrompt()">
+              <option value="all">🌟 Tất cả cấp độ (A1 - C1)</option>
+              <option value="A1">🟢 Cấp độ A1 (Căn bản)</option>
+              <option value="A2">🟡 Cấp độ A2 (Sơ cấp)</option>
+              <option value="B1">🔵 Cấp độ B1 (Trung cấp)</option>
+              <option value="B2-C1">🟣 Cấp độ B2 - C1 (Cao cấp)</option>
+            </select>
+          </div>
+          <button class="flat-btn flat-btn-primary" onclick="loadRandomWritingPrompt()">
+            🎲 Random câu tiếng Việt mới
+          </button>
+        </div>
+
+        <div class="quiz-card">
+          <div class="question-header" style="justify-content: space-between; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 0.6rem;">
+              <span class="level-badge" id="writingLevelBadge" style="background-color: var(--color-primary);">A1</span>
+              <span id="writingTopicText" style="font-weight: 700; color: var(--text-muted);">Chủ đề: Đang tải...</span>
+            </div>
+            <button class="flat-btn flat-btn-outline flat-btn-sm" onclick="toggleWritingHint()">
+              💡 Xem gợi ý ngữ pháp
+            </button>
+          </div>
+
+          <div class="writing-prompt-box">
+            <div style="font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-bottom: 0.35rem;">
+              Hãy dịch câu sau sang tiếng Nga:
+            </div>
+            <div id="writingVnPrompt" style="font-size: 1.3rem; font-weight: 700; color: #2c3e50;">
+              Đang tải câu mẫu...
+            </div>
+            <div id="writingHintBox" class="flat-note" style="display: none; margin-top: 0.9rem; margin-bottom: 0;"></div>
+          </div>
+
+          <div style="margin-top: 1.25rem;">
+            <label for="writingRuInput" style="display: block; font-weight: 700; margin-bottom: 0.4rem; color: #2c3e50;">
+              Bản dịch tiếng Nga của bạn:
+            </label>
+            <textarea id="writingRuInput" class="writing-textarea" rows="3" placeholder="Nhập câu tiếng Nga của bạn tại đây (ví dụ: Сейчас мой друг живёт в Москве.)..."></textarea>
+
+            <div class="cyrillic-kbd-wrapper">
+              <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600; margin-right: 0.4rem;">Bàn phím Nga nhanh:</span>
+              <div id="cyrillicKbdContainer" class="cyrillic-kbd"></div>
+            </div>
+          </div>
+
+          <div class="quiz-action-bar" style="margin-top: 1.25rem;">
+            <button class="flat-btn flat-btn-outline" onclick="clearWritingInput()">
+              🧹 Xóa ô nhập
+            </button>
+            <button class="flat-btn flat-btn-success" id="btnCheckWriting" onclick="checkWritingTranslation()">
+              🔍 Kiểm tra lỗi ngữ pháp (AI Agent)
+            </button>
+          </div>
+        </div>
+
+        <!-- Writing Result Card -->
+        <div class="quiz-card" id="writingResultCard" style="display: none;">
+          <!-- Rendered by JS -->
         </div>
       </div>
     </section>
@@ -290,6 +385,78 @@
       </div>
     </section>
 
+    <!-- TAB 6: ACADEMIC DOCS UPLOAD & SYSTEM TROUBLESHOOT -->
+    <section id="tab-system" class="tab-content">
+      <div class="flat-grid-2" style="gap: 1.5rem; align-items: start;">
+        <!-- Upload Academic Docs Card -->
+        <div class="lesson-detail-card">
+          <div style="border-bottom: 2px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+            <h3 style="color: #2c3e50;">📤 Upload Tài Liệu Học Thuật vào Vector DB</h3>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-top: 0.25rem;">
+              Tài liệu (<code>.pdf, .docx, .txt, .md</code>, tối đa 20MB) được lưu qua <code>utils/save/docs_save.py</code> vào <code>Ngôn ngữ Nga 🇷🇺/Tai_lieu_hoc_thuat/</code> và nạp ngay vào Vector DB cho AI Agent.
+            </p>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <div>
+              <label for="docUploadLevel" style="font-weight: 700; display: block; margin-bottom: 0.35rem;">Phân loại trình độ tài liệu:</label>
+              <select id="docUploadLevel" class="flat-select" style="width: 100%;">
+                <option value="Tổng hợp">🌟 Tổng hợp / Tham khảo chung</option>
+                <option value="A1">🟢 Trình độ A1</option>
+                <option value="A2">🟡 Trình độ A2</option>
+                <option value="B1">🔵 Trình độ B1</option>
+                <option value="B2-C1">🟣 Trình độ B2 - C1</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="docUploadFile" style="font-weight: 700; display: block; margin-bottom: 0.35rem;">Chọn file tài liệu:</label>
+              <input type="file" id="docUploadFile" accept=".pdf,.doc,.docx,.txt,.md" class="flat-select" style="width: 100%; padding: 0.65rem;" />
+            </div>
+
+            <button class="flat-btn flat-btn-success" id="btnUploadDoc" onclick="uploadAcademicDoc()">
+              🚀 Tải lên & Nạp vào Vector DB
+            </button>
+
+            <div id="docUploadResult" class="feedback-box" style="margin-bottom: 0;"></div>
+          </div>
+
+          <div style="margin-top: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
+              <h4 style="color: #2c3e50; margin: 0;">📚 Tài liệu học thuật đã tải lên</h4>
+              <button class="flat-btn flat-btn-outline flat-btn-sm" onclick="loadUploadedDocsList()">🔄 Làm mới</button>
+            </div>
+            <div id="uploadedDocsListContainer" style="font-size: 0.9rem; color: var(--text-muted);">
+              Đang tải danh sách...
+            </div>
+          </div>
+        </div>
+
+        <!-- Troubleshoot & Quota Diagnostics Card -->
+        <div class="lesson-detail-card">
+          <div style="border-bottom: 2px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+            <h3 style="color: #2c3e50;">🩺 Kiểm Tra Hệ Thống & Quota AI (Troubleshoot)</h3>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-top: 0.25rem;">
+              Tích hợp trực tiếp từ <code>utils/troubleshoot/trouble_shoot.py</code> và tự động ghi log vào <code>utils/logs/</code>.
+            </p>
+          </div>
+
+          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem;">
+            <button class="flat-btn flat-btn-primary" id="btnRunDiagnostics" onclick="runSystemTroubleshoot(false)">
+              🔍 Kiểm tra Hệ thống & Vector DB
+            </button>
+            <button class="flat-btn flat-btn-success" id="btnCheckQuota" onclick="runSystemTroubleshoot(true)">
+              ⚡ Kiểm tra Quota Nemotron Super
+            </button>
+          </div>
+
+          <div id="troubleshootResultContainer">
+            <p style="color: var(--text-muted);">Nhấn một trong hai nút trên để chạy chẩn đoán hệ thống.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- AUTHOR & DEVELOPER INFORMATION SECTION -->
@@ -340,6 +507,54 @@
       </p>
     </div>
   </footer>
+
+  <!-- FLOATING RUSSIAN AI SUPPORTER & DICTIONARY BOT -->
+  <button id="botFloatingBtn" class="bot-floating-btn" onclick="toggleBotBox()" title="Trợ lý AI Tiếng Nga & Tra từ điển">
+    <span class="bot-fab-icon">🤖</span>
+    <span class="bot-fab-label">Trợ lý Nga</span>
+  </button>
+
+  <aside id="botChatBox" class="bot-chat-box" aria-hidden="true">
+    <div class="bot-header">
+      <div style="display: flex; align-items: center; gap: 0.6rem;">
+        <span style="font-size: 1.5rem;">🇷🇺</span>
+        <div>
+          <div style="font-weight: 700; font-size: 1rem; line-height: 1.2;">Trợ lý Tiếng Nga AI</div>
+          <div style="font-size: 0.75rem; color: #cbd5e1;">Vector DB (Ngôn ngữ Nga 🇷🇺) & Từ điển</div>
+        </div>
+      </div>
+      <button class="bot-close-btn" onclick="toggleBotBox()" title="Đóng">✕</button>
+    </div>
+
+    <div class="bot-mode-bar">
+      <button class="bot-mode-btn active" id="botModeChat" onclick="switchBotMode('chat')">
+        💬 Hỏi đáp Tiếng Nga
+      </button>
+      <button class="bot-mode-btn" id="botModeDict" onclick="switchBotMode('dictionary')">
+        📖 Tra Từ điển
+      </button>
+    </div>
+
+    <div class="bot-quick-chips" id="botQuickChips">
+      <button class="bot-chip" onclick="sendBotQuick('Cách 6 tiếng Nga dùng khi nào?')">Cách 6 dùng khi nào?</button>
+      <button class="bot-chip" onclick="sendBotQuick('Phân biệt идти và ходить')">идти vs ходить</button>
+      <button class="bot-chip" onclick="sendBotQuick('университет', 'dictionary')">Tra: университет</button>
+    </div>
+
+    <div class="bot-messages" id="botMessagesContainer">
+      <div class="bot-msg assistant">
+        <div class="bot-msg-bubble">
+          Привет! Tôi là <strong>Trợ lý AI Tiếng Nga</strong> tích hợp kho tài liệu <em>Ngôn ngữ Nga 🇷🇺</em>.<br>
+          Bạn có thể hỏi tôi về <strong>ngữ pháp (6 cách, thể động từ, phát âm)</strong> hoặc chuyển sang tab <strong>📖 Tra Từ điển</strong> để tra từ Nga-Việt!
+        </div>
+      </div>
+    </div>
+
+    <form class="bot-input-bar" onsubmit="handleBotSubmit(event)">
+      <input type="text" id="botInput" class="bot-input" placeholder="Nhập câu hỏi tiếng Nga hoặc từ cần tra..." autocomplete="off" />
+      <button type="submit" id="botSendBtn" class="bot-send-btn">Gửi</button>
+    </form>
+  </aside>
 
   <!-- TOAST NOTIFICATION -->
   <div id="appToast" class="flat-toast"></div>

@@ -822,3 +822,552 @@ function showToast(message) {
   }, 3500);
 }
 
+
+
+// ============================================================================
+// WRITING PRACTICE AGENT & FLOATING RUSSIAN BOT CONTROLLER
+// ============================================================================
+
+const CYRILLIC_KEYS = [
+  'а','б','в','г','д','е','ё','ж','з','и','й','к','л','м','н','о','п',
+  'р','с','т','у','ф','х','ц','ч','ш','щ','ъ','ы','ь','э','ю','я'
+];
+
+const WritingState = {
+  currentPrompt: null,
+  history: [],
+  initialized: false
+};
+
+const BotState = {
+  isOpen: false,
+  mode: 'chat', // 'chat' | 'dictionary'
+  history: [],
+  busy: false
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  initCyrillicKeyboard();
+});
+
+function switchPracticeMode(mode) {
+  const isQuiz = (mode === 'quiz');
+  document.getElementById('practiceQuizMode').style.display = isQuiz ? 'block' : 'none';
+  document.getElementById('practiceWritingMode').style.display = isQuiz ? 'none' : 'block';
+  document.getElementById('pmodeBtnQuiz').classList.toggle('active', isQuiz);
+  document.getElementById('pmodeBtnWriting').classList.toggle('active', !isQuiz);
+
+  if (!isQuiz && !WritingState.initialized) {
+    WritingState.initialized = true;
+    loadRandomWritingPrompt();
+  }
+}
+
+function initCyrillicKeyboard() {
+  const container = document.getElementById('cyrillicKbdContainer');
+  if (!container) return;
+  container.innerHTML = CYRILLIC_KEYS.map(ch =>
+    `<button type="button" class="cyr-key" onclick="insertCyrillicChar('${ch}')">${ch}</button>`
+  ).join('');
+}
+
+function insertCyrillicChar(ch) {
+  const textarea = document.getElementById('writingRuInput');
+  if (!textarea) return;
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? textarea.value.length;
+  textarea.value = textarea.value.slice(0, start) + ch + textarea.value.slice(end);
+  textarea.focus();
+  textarea.selectionStart = textarea.selectionEnd = start + ch.length;
+}
+
+function clearWritingInput() {
+  const textarea = document.getElementById('writingRuInput');
+  if (textarea) textarea.value = '';
+  const resCard = document.getElementById('writingResultCard');
+  if (resCard) resCard.style.display = 'none';
+}
+
+function toggleWritingHint() {
+  const hintBox = document.getElementById('writingHintBox');
+  if (!hintBox) return;
+  hintBox.style.display = (hintBox.style.display === 'none') ? 'block' : 'none';
+}
+
+async function loadRandomWritingPrompt() {
+  const levelSelect = document.getElementById('writingLevelSelect');
+  const level = levelSelect ? levelSelect.value : 'all';
+  const excludeId = WritingState.currentPrompt ? WritingState.currentPrompt.id : '';
+
+  const promptEl = document.getElementById('writingVnPrompt');
+  if (promptEl) promptEl.textContent = 'Đang lấy câu tiếng Việt ngẫu nhiên...';
+
+  clearWritingInput();
+  const hintBox = document.getElementById('writingHintBox');
+  if (hintBox) hintBox.style.display = 'none';
+
+  try {
+    const resp = await fetch('/api/practice/random', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level, exclude_id: excludeId })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    WritingState.currentPrompt = data;
+
+    document.getElementById('writingLevelBadge').textContent = data.level || 'A1';
+    document.getElementById('writingTopicText').textContent = `Chủ đề: ${data.topic || ''}`;
+    document.getElementById('writingVnPrompt').textContent = data.vietnamese || '';
+    if (hintBox) {
+      hintBox.innerHTML = `<strong>Trọng tâm ngữ pháp:</strong> ${data.grammar_focus || ''}<br><strong>Gợi ý từ khóa:</strong> <code>${data.hints || ''}</code>`;
+    }
+  } catch (err) {
+    // Fallback local prompt if server is static
+    const fallbackPrompt = {
+      id: 'WP_LOCAL_01',
+      level: 'A1',
+      topic: 'Cách 6 - Nơi chốn',
+      vietnamese: 'Bây giờ bạn của tôi đang sống và học tập ở Mát-xcơ-va.',
+      reference_russian: 'Сейчас мой друг живёт и учится в Москве.',
+      grammar_focus: 'Chia động từ жить (живёт), учиться (учится) và Cách 6 (в Москве).',
+      hints: 'Сейчас / мой друг / жить / в Москве'
+    };
+    WritingState.currentPrompt = fallbackPrompt;
+    document.getElementById('writingLevelBadge').textContent = fallbackPrompt.level;
+    document.getElementById('writingTopicText').textContent = `Chủ đề: ${fallbackPrompt.topic}`;
+    document.getElementById('writingVnPrompt').textContent = fallbackPrompt.vietnamese;
+    if (hintBox) {
+      hintBox.innerHTML = `<strong>Gợi ý:</strong> ${fallbackPrompt.grammar_focus}`;
+    }
+  }
+}
+
+async function checkWritingTranslation() {
+  const prompt = WritingState.currentPrompt;
+  const userInput = (document.getElementById('writingRuInput')?.value || '').trim();
+  if (!prompt) {
+    showToast('Vui lòng bấm Random câu tiếng Việt trước!');
+    return;
+  }
+  if (!userInput) {
+    showToast('Vui lòng nhập bản dịch tiếng Nga của bạn!');
+    return;
+  }
+
+  const btn = document.getElementById('btnCheckWriting');
+  const resCard = document.getElementById('writingResultCard');
+  btn.disabled = true;
+  btn.textContent = '⏳ AI Agent đang chấm lỗi ngữ pháp...';
+  resCard.style.display = 'block';
+  resCard.innerHTML = '<p style="color: var(--text-muted); font-weight: 600;">Đang đối chiếu với ngữ liệu Vector DB (Ngôn ngữ Nga 🇷🇺) và phân tích lỗi ngữ pháp...</p>';
+
+  try {
+    const resp = await fetch('/api/practice/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        vietnamese: prompt.vietnamese,
+        user_russian: userInput,
+        level: prompt.level,
+        reference_russian: prompt.reference_russian || ''
+      })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const result = await resp.json();
+
+    // Save to writing history for CSV export
+    WritingState.history.unshift({
+      time: new Date().toLocaleString('vi-VN'),
+      level: prompt.level,
+      topic: prompt.topic,
+      vietnamese: prompt.vietnamese,
+      user_russian: userInput,
+      corrected_russian: result.corrected_russian || '',
+      score: result.score ?? 0,
+      is_correct: result.is_correct ? 'ĐẠT' : 'CẦN SỬA',
+      errors_summary: (result.errors || []).map(e => `[${e.error_type}] ${e.wrong_part} -> ${e.correction}`).join(' | '),
+      feedback: result.feedback || ''
+    });
+
+    renderWritingResult(result);
+  } catch (err) {
+    resCard.innerHTML = `<div class="feedback-box show wrong">Không thể kết nối tới Agent API (${err.message}). Hãy đảm bảo server chạy qua <code>python serve.py</code>.</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔍 Kiểm tra lỗi ngữ pháp (AI Agent)';
+  }
+}
+
+function renderWritingResult(res) {
+  const resCard = document.getElementById('writingResultCard');
+  const score = res.score ?? 0;
+  const badgeColor = score >= 85 ? 'var(--color-success)' : (score >= 60 ? 'var(--color-accent)' : 'var(--color-danger)');
+
+  const errorsHtml = (res.errors && res.errors.length > 0)
+    ? res.errors.map(err => `
+        <div class="writing-error-item">
+          <span class="writing-error-type">${escapeHtml(err.error_type || 'Lỗi ngữ pháp')}</span>
+          <div style="font-size: 0.98rem; margin-bottom: 0.25rem;">
+            <span style="text-decoration: line-through; color: #c0392b; font-weight: 700;">${escapeHtml(err.wrong_part || '')}</span>
+            &nbsp;➔&nbsp;
+            <span style="color: #1e8449; font-weight: 700;">${escapeHtml(err.correction || '')}</span>
+          </div>
+          <div style="font-size: 0.9rem; color: #475569;">${escapeHtml(err.explanation || '')}</div>
+        </div>
+      `).join('')
+    : `<div class="feedback-box show correct"><div class="feedback-title">✅ Tuyệt vời! Không phát hiện lỗi ngữ pháp nào.</div></div>`;
+
+  const altsHtml = (res.alternative_translations && res.alternative_translations.length > 0)
+    ? `<div style="margin-top: 1rem;"><strong>Cách diễn đạt tự nhiên khác:</strong><ul>${res.alternative_translations.map(a => `<li><em>${escapeHtml(a)}</em></li>`).join('')}</ul></div>`
+    : '';
+
+  const sourcesHtml = (res.sources && res.sources.length > 0)
+    ? `<div style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);">
+         <strong>📚 Tài liệu tham chiếu (Vector DB):</strong>
+         ${res.sources.map(s => `<span style="display:inline-block; background:var(--bg-muted); padding:2px 6px; border-radius:4px; margin:2px;">${escapeHtml(s.source)} (tr.${s.page})</span>`).join('')}
+       </div>`
+    : '';
+
+  resCard.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 1rem; margin-bottom: 1rem;">
+      <div>
+        <h3 style="color: #2c3e50; margin-bottom: 0.25rem;">📊 Kết quả chấm bài của AI Agent</h3>
+        <p style="color: var(--text-muted); font-size: 0.95rem;">${escapeHtml(res.feedback || '')}</p>
+      </div>
+      <div style="background: ${badgeColor}; color: #ffffff; padding: 0.6rem 1.1rem; border-radius: 6px; font-size: 1.3rem; font-weight: 800;">
+        ${score} / 100 điểm
+      </div>
+    </div>
+
+    <div style="background: var(--color-success-light); border-left: 5px solid var(--color-success); padding: 0.9rem 1rem; border-radius: 6px; margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <div style="font-size: 0.82rem; font-weight: 700; color: #145a32; text-transform: uppercase;">Câu tiếng Nga chuẩn đề xuất:</div>
+        <div style="font-size: 1.15rem; font-weight: 700; color: #145a32;">${escapeHtml(res.corrected_russian || '')}</div>
+      </div>
+      <button class="flat-btn flat-btn-success flat-btn-sm" onclick="speakRussianText(${JSON.stringify(res.corrected_russian || '')})">
+        🔊 Nghe phát âm
+      </button>
+    </div>
+
+    <h4 style="color: #2c3e50; margin-bottom: 0.6rem;">🔍 Chi tiết kiểm tra lỗi ngữ pháp:</h4>
+    ${errorsHtml}
+    ${altsHtml}
+    ${sourcesHtml}
+  `;
+}
+
+function exportWritingHistoryCSV() {
+  if (!WritingState.history || WritingState.history.length === 0) {
+    alert('Chưa có lịch sử luyện dịch văn bản nào để xuất CSV!');
+    return;
+  }
+  const headers = [
+    'Thời gian', 'Cấp độ', 'Chủ đề', 'Câu tiếng Việt mẫu',
+    'Bản dịch của bạn', 'Câu chuẩn đề xuất', 'Điểm (0-100)',
+    'Đánh giá', 'Chi tiết lỗi ngữ pháp', 'Nhận xét'
+  ];
+  const rows = WritingState.history.map(item => [
+    item.time, item.level, item.topic, cleanForCSV(item.vietnamese),
+    cleanForCSV(item.user_russian), cleanForCSV(item.corrected_russian),
+    item.score, item.is_correct, cleanForCSV(item.errors_summary), cleanForCSV(item.feedback)
+  ]);
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  downloadCSV(headers, rows, `Luyen_dich_tieng_Nga_${timestamp}.csv`);
+}
+
+function speakRussianText(text) {
+  if (!text || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = 'ru-RU';
+  utt.rate = 0.88;
+  window.speechSynthesis.speak(utt);
+}
+
+// --- FLOATING RUSSIAN BOT CONTROLLER ---
+function toggleBotBox() {
+  BotState.isOpen = !BotState.isOpen;
+  const box = document.getElementById('botChatBox');
+  if (box) {
+    box.classList.toggle('open', BotState.isOpen);
+    box.setAttribute('aria-hidden', String(!BotState.isOpen));
+  }
+  if (BotState.isOpen) {
+    document.getElementById('botInput')?.focus();
+  }
+}
+
+function switchBotMode(mode) {
+  BotState.mode = mode;
+  document.getElementById('botModeChat').classList.toggle('active', mode === 'chat');
+  document.getElementById('botModeDict').classList.toggle('active', mode === 'dictionary');
+  const input = document.getElementById('botInput');
+  if (input) {
+    input.placeholder = mode === 'dictionary'
+      ? 'Nhập từ tiếng Nga hoặc tiếng Việt để tra từ điển...'
+      : 'Nhập câu hỏi ngữ pháp / phát âm tiếng Nga...';
+  }
+}
+
+function sendBotQuick(text, forceMode = null) {
+  if (forceMode) switchBotMode(forceMode);
+  const input = document.getElementById('botInput');
+  if (input) input.value = text;
+  sendBotMessage(text);
+}
+
+function handleBotSubmit(e) {
+  e.preventDefault();
+  const input = document.getElementById('botInput');
+  const msg = (input?.value || '').trim();
+  if (!msg || BotState.busy) return;
+  input.value = '';
+  sendBotMessage(msg);
+}
+
+async function sendBotMessage(msg) {
+  if (!msg || BotState.busy) return;
+  BotState.busy = true;
+  document.getElementById('botSendBtn').disabled = true;
+
+  appendBotMessage('user', msg);
+  BotState.history.push({ role: 'user', content: msg });
+
+  const typingId = 'botTyping_' + Date.now();
+  appendBotTyping(typingId);
+
+  try {
+    const resp = await fetch('/api/bot/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: msg,
+        mode: BotState.mode,
+        history: BotState.history.slice(-6)
+      })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    removeBotTyping(typingId);
+
+    const reply = data.reply || 'Không có phản hồi từ trợ lý.';
+    BotState.history.push({ role: 'assistant', content: reply });
+    appendBotMessage('assistant', reply, data.sources || []);
+  } catch (err) {
+    removeBotTyping(typingId);
+    appendBotMessage('assistant', `Không thể kết nối tới Agent (${err.message}). Hãy chạy server bằng <code>python serve.py</code>.`);
+  } finally {
+    BotState.busy = false;
+    document.getElementById('botSendBtn').disabled = false;
+  }
+}
+
+function appendBotTyping(id) {
+  const container = document.getElementById('botMessagesContainer');
+  if (!container) return;
+  const div = document.createElement('div');
+  div.id = id;
+  div.className = 'bot-msg assistant';
+  div.innerHTML = '<div class="bot-msg-bubble" style="color: var(--text-muted); font-style: italic;">⏳ Đang tra cứu Vector DB & soạn câu trả lời...</div>';
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeBotTyping(id) {
+  document.getElementById(id)?.remove();
+}
+
+function appendBotMessage(role, text, sources = []) {
+  const container = document.getElementById('botMessagesContainer');
+  if (!container) return;
+
+  const wrapper = document.createElement('div');
+  wrapper.className = `bot-msg ${role}`;
+
+  const formatted = role === 'user' ? escapeHtml(text) : formatBotMarkdown(text);
+  let sourcesHtml = '';
+  if (role === 'assistant' && sources && sources.length > 0) {
+    const topSrc = sources.slice(0, 2).map(s => `${escapeHtml(s.source)} (tr.${s.page})`).join(', ');
+    sourcesHtml = `<div class="bot-msg-sources">📚 Nguồn: ${topSrc}</div>`;
+  }
+
+  wrapper.innerHTML = `<div class="bot-msg-bubble">${formatted}</div>${sourcesHtml}`;
+  container.appendChild(wrapper);
+  container.scrollTop = container.scrollHeight;
+}
+
+function formatBotMarkdown(text) {
+  let html = escapeHtml(text || '');
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  html = html.replace(/\n/g, '<br>');
+  return html;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+
+// ============================================================================
+// ACADEMIC DOCS UPLOAD (docs_save.py -> Vector DB) & SYSTEM TROUBLESHOOT
+// ============================================================================
+
+const origSwitchTab = switchTab;
+switchTab = function(tabId) {
+  origSwitchTab(tabId);
+  if (tabId === 'system') {
+    loadUploadedDocsList();
+    runSystemTroubleshoot(false);
+  }
+};
+
+async function loadUploadedDocsList() {
+  const container = document.getElementById('uploadedDocsListContainer');
+  if (!container) return;
+  try {
+    const resp = await fetch('/api/docs/list');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    const docs = data.docs || [];
+    const vdb = data.vector_db || {};
+
+    let html = `<div class="flat-note" style="margin: 0 0 0.75rem 0;">
+      <strong>Vector DB hiện tại:</strong> ${vdb.total_chunks || 0} chunks từ ${vdb.unique_sources || 0} tài liệu.
+    </div>`;
+
+    if (docs.length === 0) {
+      html += '<p>Chưa có tài liệu nào được upload thêm.</p>';
+    } else {
+      html += `<table class="flat-table">
+        <thead><tr><th>Tên file</th><th>Dung lượng</th><th>Thời gian</th></tr></thead>
+        <tbody>
+          ${docs.map(d => `
+            <tr>
+              <td><strong>${escapeHtml(d.filename)}</strong></td>
+              <td>${d.size_kb} KB</td>
+              <td>${escapeHtml(d.modified_at)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+    }
+    container.innerHTML = html;
+  } catch (err) {
+    container.innerHTML = `<p style="color: var(--color-danger);">Không tải được danh sách (${escapeHtml(err.message)}).</p>`;
+  }
+}
+
+async function uploadAcademicDoc() {
+  const fileInput = document.getElementById('docUploadFile');
+  const levelSelect = document.getElementById('docUploadLevel');
+  const resBox = document.getElementById('docUploadResult');
+  const btn = document.getElementById('btnUploadDoc');
+
+  const file = fileInput?.files?.[0];
+  if (!file) {
+    showToast('Vui lòng chọn file tài liệu (.pdf, .docx, .txt, .md)!');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Đang tải lên & nạp Vector DB...';
+  resBox.className = 'feedback-box';
+  resBox.style.display = 'none';
+
+  try {
+    const base64Data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Không thể đọc file'));
+      reader.readAsDataURL(file);
+    });
+
+    const resp = await fetch('/api/docs/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: file.name,
+        content_base64: base64Data,
+        level: levelSelect ? levelSelect.value : 'Tổng hợp'
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      throw new Error(data.error || ('HTTP ' + resp.status));
+    }
+
+    const vdb = data.vector_db || {};
+    resBox.className = 'feedback-box show correct';
+    resBox.style.display = 'block';
+    resBox.innerHTML = `
+      <div class="feedback-title">✅ Đã lưu & nạp thành công vào Vector DB!</div>
+      <div class="feedback-explanation">
+        File: <strong>${escapeHtml(data.filename)}</strong> (${Math.round((data.size_bytes || 0) / 1024)} KB)<br>
+        ${escapeHtml(vdb.message || '')} (Tổng Vector DB: <strong>${vdb.total_chunks || 0}</strong> chunks / ${vdb.unique_sources || 0} nguồn).
+      </div>
+    `;
+    fileInput.value = '';
+    loadUploadedDocsList();
+    showToast('Upload tài liệu & cập nhật Vector DB thành công!');
+  } catch (err) {
+    resBox.className = 'feedback-box show wrong';
+    resBox.style.display = 'block';
+    resBox.innerHTML = `<div class="feedback-title">❌ Upload thất bại</div><div class="feedback-explanation">${escapeHtml(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🚀 Tải lên & Nạp vào Vector DB';
+  }
+}
+
+async function runSystemTroubleshoot(withQuota = false) {
+  const container = document.getElementById('troubleshootResultContainer');
+  const btnDiag = document.getElementById('btnRunDiagnostics');
+  const btnQuota = document.getElementById('btnCheckQuota');
+  if (!container) return;
+
+  if (btnDiag) btnDiag.disabled = true;
+  if (btnQuota) btnQuota.disabled = true;
+  container.innerHTML = '<p style="color: var(--text-muted); font-weight: 600;">⏳ Đang chạy chẩn đoán hệ thống...</p>';
+
+  try {
+    const resp = withQuota
+      ? await fetch('/api/troubleshoot/quota', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      : await fetch('/api/troubleshoot');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const r = await resp.json();
+
+    const q = r.quota || {};
+    const vdb = r.vector_db || {};
+    let quotaBadge = '<span style="color: var(--text-muted); font-weight:700;">Chưa kiểm tra</span>';
+    if (q.available === true) {
+      quotaBadge = `<span style="color: var(--color-success); font-weight:700;">✅ Còn Quota (${q.latency_ms} ms)</span>`;
+    } else if (q.available === false) {
+      quotaBadge = `<span style="color: var(--color-danger); font-weight:700;">❌ ${escapeHtml(q.status || 'Lỗi')}: ${escapeHtml(q.message || '')}</span>`;
+    }
+
+    container.innerHTML = `
+      <table class="flat-table">
+        <tbody>
+          <tr><td><strong>Thời gian kiểm tra</strong></td><td>${escapeHtml(r.timestamp || '')}</td></tr>
+          <tr><td><strong>Web Server (Port ${r.server_port})</strong></td><td>${r.port_online ? '<span style="color:var(--color-success);font-weight:700;">✅ Online</span>' : '<span style="color:var(--color-danger);font-weight:700;">❌ Offline</span>'}</td></tr>
+          <tr><td><strong>AI Agents Import</strong></td><td>${r.agents_import_ok ? '<span style="color:var(--color-success);font-weight:700;">✅ Sẵn sàng</span>' : '<span style="color:var(--color-danger);font-weight:700;">❌ Lỗi import</span>'}</td></tr>
+          <tr><td><strong>Vector DB</strong></td><td>${vdb.loaded ? `✅ Đã nạp (${vdb.total_chunks} chunks / ${vdb.unique_sources} tài liệu)` : '❌ Chưa nạp'}</td></tr>
+          <tr><td><strong>Model Nemotron Super</strong></td><td><code>${escapeHtml(q.model || '')}</code><br>${quotaBadge}</td></tr>
+          ${q.usage ? `<tr><td><strong>Token Usage (Ping)</strong></td><td>Prompt: ${q.usage.prompt_tokens || 0}, Completion: ${q.usage.completion_tokens || 0}</td></tr>` : ''}
+        </tbody>
+      </table>
+    `;
+  } catch (err) {
+    container.innerHTML = `<div class="feedback-box show wrong">Lỗi kiểm tra hệ thống: ${escapeHtml(err.message)}</div>`;
+  } finally {
+    if (btnDiag) btnDiag.disabled = false;
+    if (btnQuota) btnQuota.disabled = false;
+  }
+}
