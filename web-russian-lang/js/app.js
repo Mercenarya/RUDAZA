@@ -1371,3 +1371,35 @@ async function runSystemTroubleshoot(withQuota = false) {
     if (btnQuota) btnQuota.disabled = false;
   }
 }
+
+
+// ============================================================================
+// HERO QUICK SEARCH (Template-1 Search Bar Integration)
+// ============================================================================
+function handleHeroSearch(e) {
+  e.preventDefault();
+  const input = document.getElementById('heroSearchInput');
+  const query = (input?.value || '').trim().toLowerCase();
+  if (!query) {
+    showToast('Nhập từ khóa cần tìm (ví dụ: Cách 6, Thể động từ, Bảng chữ cái)...');
+    return;
+  }
+
+  for (const lvl of RUSSIAN_DATA.levels) {
+    for (const lesson of lvl.lessons) {
+      const haystack = `${lesson.title} ${lesson.subtitle} ${lesson.content}`.toLowerCase();
+      if (haystack.includes(query)) {
+        selectLevel(lvl.id);
+        viewLesson(lesson.id);
+        document.getElementById('lessonDetailContainer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast(`Đã mở bài học phù hợp: ${lesson.title}`);
+        return;
+      }
+    }
+  }
+
+  // Fallback: Open AI Bot and ask directly
+  if (!BotState.isOpen) toggleBotBox();
+  switchBotMode('chat');
+  sendBotMessage(input.value.trim());
+}

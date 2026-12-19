@@ -11,50 +11,58 @@
 </head>
 <body>
 
-  <!-- APP HEADER -->
+  <!-- APP HEADER (Template-1 Light Clean Navbar) -->
   <header class="app-header">
     <div class="header-container">
-      <div class="logo-group">
-        <span class="flag-badge">🇷🇺</span>
+      <div class="logo-group" onclick="switchTab('roadmap')" style="cursor: pointer;">
+        <span class="flag-badge">🎓</span>
         <div>
-          <h1 class="app-title">Học Tiếng Nga Toàn Diện</h1>
-          <div class="app-subtitle">Hệ thống giáo trình chuẩn TRKI (A1 - C1) & Đề thi mẫu</div>
+          <h1 class="app-title">Русь<span style="color: var(--color-periwinkle);">Edu</span></h1>
+          <div class="app-subtitle">Học Tiếng Nga Chuẩn TRKI</div>
         </div>
       </div>
       <nav>
         <ul class="nav-tabs">
           <li>
             <button class="nav-tab-btn active" data-tab="roadmap">
-              🗺️ Lộ trình & Bài học
+              Lộ trình & Bài học
             </button>
           </li>
           <li>
             <button class="nav-tab-btn" data-tab="practice">
-              ✍️ Luyện tập & Đề thi
+              Luyện tập & Đề thi
             </button>
           </li>
           <li>
             <button class="nav-tab-btn" data-tab="flashcards">
-              🗂️ Flashcards Từ vựng
+              Flashcards
             </button>
           </li>
           <li>
             <button class="nav-tab-btn" data-tab="grammar">
-              📖 Bảng tra Ngữ pháp
+              Bảng Ngữ pháp
             </button>
           </li>
           <li>
             <button class="nav-tab-btn" data-tab="history">
-              📊 Lịch sử & Thống kê
+              Thống kê
             </button>
           </li>
           <li>
             <button class="nav-tab-btn" data-tab="system">
-              🛠️ Tài liệu & Hệ thống
+              Tài liệu & Hệ thống
             </button>
           </li>
         </ul>
       </nav>
+      <div class="header-actions">
+        <button class="flat-btn flat-btn-outline flat-btn-sm" onclick="switchTab('practice'); switchPracticeMode('writing');">
+          Luyện viết AI
+        </button>
+        <button class="flat-btn flat-btn-primary flat-btn-sm" onclick="toggleBotBox()">
+          Trợ lý Nga
+        </button>
+      </div>
     </div>
   </header>
 
@@ -95,6 +103,112 @@
 
     <!-- TAB 1: ROADMAP & LESSONS -->
     <section id="tab-roadmap" class="tab-content active">
+      <!-- HERO SECTION (Template-1 Eduplore Style) -->
+      <div class="edu-hero">
+        <div class="edu-hero-left">
+          <h2 class="edu-hero-title">
+            Khóa Học Tiếng Nga<br>
+            Chuẩn Quốc Tế Từ<br>
+            <span class="hero-highlight">Giáo Trình Nga..</span>
+          </h2>
+          <p class="edu-hero-desc">
+            Hệ thống 32 bài học chuyên sâu từ A1 đến C1 biên soạn theo kho tài liệu MGU &amp; РУДН, kết hợp AI Agent chấm lỗi ngữ pháp và tra cứu Vector DB tức thì.
+          </p>
+
+          <form class="edu-hero-search" onsubmit="handleHeroSearch(event)">
+            <input type="text" id="heroSearchInput" placeholder="Tìm bài học, ngữ pháp (vd: Cách 6, Thể động từ, Bảng chữ cái)..." />
+            <button type="submit" class="flat-btn flat-btn-primary">Khám phá</button>
+          </form>
+
+          <div class="edu-partner-strip">
+            <span class="partner-brand">🇷🇺 Дорога в Россию</span>
+            <span class="partner-brand">📘 Поехали!</span>
+            <span class="partner-brand">🎓 РУДН &amp; МГУ</span>
+          </div>
+          <div class="edu-hero-subnote">
+            Tổng hợp từ hơn 54 giáo trình, đề thi TRKI &amp; tài liệu học thuật
+          </div>
+        </div>
+
+        <!-- 3x3 Asymmetric Pastel Mosaic Grid (Template-1 signature) -->
+        <div class="edu-hero-mosaic" aria-hidden="true">
+          <div class="mosaic-tile tile-pink leaf-tl" onclick="selectLevel('a1'); viewLesson('a1_1');" style="cursor:pointer;">
+            <span class="mosaic-ru">А – Я</span>
+            <span class="mosaic-sub">33 Chữ cái</span>
+          </div>
+          <div class="mosaic-tile tile-yellow leaf-tr">
+            <span class="mosaic-emoji">🏛️</span>
+            <span class="mosaic-sub">6 Падежей</span>
+          </div>
+          <div class="mosaic-tile tile-mint leaf-br">
+            <span class="mosaic-ru">НСВ / СВ</span>
+            <span class="mosaic-sub">Thể động từ</span>
+          </div>
+          <div class="mosaic-tile tile-lavender leaf-bl">
+            <span class="mosaic-emoji">🚶</span>
+            <span class="mosaic-sub">Chuyển động</span>
+          </div>
+          <div class="mosaic-tile tile-sky leaf-center" onclick="switchTab('practice'); switchPracticeMode('writing');" style="cursor:pointer;">
+            <span class="mosaic-emoji">✍️</span>
+            <span class="mosaic-sub">AI Sửa Lỗi</span>
+          </div>
+          <div class="mosaic-tile tile-peach leaf-play" onclick="toggleBotBox()" style="cursor:pointer;">
+            <span class="mosaic-play-btn">▶</span>
+            <span class="mosaic-sub">Hỏi AI Bot</span>
+          </div>
+          <div class="mosaic-tile tile-amber leaf-bl">
+            <span class="mosaic-ru">ТРКИ</span>
+            <span class="mosaic-sub">A1 – C1</span>
+          </div>
+          <div class="mosaic-tile tile-blue leaf-tr">
+            <span class="mosaic-emoji">📚</span>
+            <span class="mosaic-sub">Vector DB</span>
+          </div>
+          <div class="mosaic-tile tile-rose leaf-br">
+            <span class="mosaic-emoji">📊</span>
+            <span class="mosaic-sub">Xuất CSV</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PERIWINKLE FEATURE BANNER (Template-1 Strip) -->
+      <div class="edu-feature-banner">
+        <div class="edu-feature-item">
+          <div class="edu-feature-icon icon-yellow">🏆</div>
+          <div>
+            <h4>Chuẩn Khung TRKI</h4>
+            <p>Lộ trình 32 bài học bài bản từ nhập môn A1 tới học thuật C1.</p>
+          </div>
+        </div>
+        <div class="edu-feature-item">
+          <div class="edu-feature-icon icon-mint">📖</div>
+          <div>
+            <h4>Kho Học Liệu Thực Tế</h4>
+            <p>3.684+ trích đoạn từ giáo trình Nga &amp; cho phép upload thêm tài liệu.</p>
+          </div>
+        </div>
+        <div class="edu-feature-item">
+          <div class="edu-feature-icon icon-lavender">🤖</div>
+          <div>
+            <h4>AI Agent Đồng Hành</h4>
+            <p>Bot tra từ điển 24/7 và Agent chấm lỗi dịch Việt ➔ Nga chi tiết.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION HEADER (Featured Courses Style) -->
+      <div class="edu-section-header">
+        <div>
+          <h3 class="edu-section-title">Lộ Trình Học Tập Nổi Bật</h3>
+        </div>
+        <p class="edu-section-desc">
+          Chọn cấp độ phù hợp với mục tiêu của bạn để xem chi tiết bài giảng, bảng biến cách và bài tập thực hành.
+        </p>
+        <button class="flat-btn flat-btn-primary flat-btn-sm" onclick="switchTab('practice')">
+          Luyện tập
+        </button>
+      </div>
+
       <div class="level-nav-grid" id="levelCardsContainer">
         <!-- Rendered by JS -->
       </div>
