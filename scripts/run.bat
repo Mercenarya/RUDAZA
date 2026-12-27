@@ -32,7 +32,19 @@ if not exist "Agents\vector_store\russian_vectordb.pkl" (
     echo     Vector DB da san sang: Agents\vector_store\russian_vectordb.pkl
 )
 
-echo [3/3] Khoi dong Server Web ^& AI Agents tai http://127.0.0.1:8080 ...
+echo [3/4] Kiem tra giao dien ReactJS (dist)...
+if not exist "web-russian-lang\dist\index.html" (
+    where npm >nul 2>nul
+    if not errorlevel 1 (
+        echo     Dang build giao dien ReactJS...
+        pushd "web-russian-lang"
+        if not exist "node_modules" call npm install
+        call npm run build
+        popd
+    )
+)
+
+echo [4/4] Khoi dong Server Web ^& AI Agents tai http://127.0.0.1:8080 ...
 echo     Nhan Ctrl + C de dung server.
 echo ======================================================================
 
@@ -74,7 +86,19 @@ if not exist "Agents\vector_store\russian_vectordb.pkl" (
     echo     Vector DB da san sang: Agents\vector_store\russian_vectordb.pkl
 )
 
-echo [3/3] Khoi dong Server Web ^& AI Agents tai http://127.0.0.1:8080 ...
+echo [3/4] Kiem tra giao dien ReactJS (dist)...
+if not exist "web-russian-lang\dist\index.html" (
+    where npm >nul 2>nul
+    if not errorlevel 1 (
+        echo     Dang build giao dien ReactJS...
+        pushd "web-russian-lang"
+        if not exist "node_modules" call npm install
+        call npm run build
+        popd
+    )
+)
+
+echo [4/4] Khoi dong Server Web ^& AI Agents tai http://127.0.0.1:8080 ...
 echo     Nhan Ctrl + C de dung server.
 echo ======================================================================
 

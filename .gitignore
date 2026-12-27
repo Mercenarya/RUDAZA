@@ -16,3 +16,6 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
+
+# Node.js / Vite build dependencies
+node_modules/

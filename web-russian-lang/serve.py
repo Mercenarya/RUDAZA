@@ -18,13 +18,16 @@ import os
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-WEB_DIR = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.abspath(os.path.join(WEB_DIR, ".."))
+WEB_ROOT = os.path.dirname(os.path.abspath(__file__))
+DIST_DIR = os.path.join(WEB_ROOT, "dist")
+WEB_DIR = DIST_DIR if os.path.isfile(os.path.join(DIST_DIR, "index.html")) else WEB_ROOT
+PROJECT_ROOT = os.path.abspath(os.path.join(WEB_ROOT, ".."))
 AGENTS_DIR = os.path.join(PROJECT_ROOT, "Agents")
 UTILS_SAVE_DIR = os.path.join(PROJECT_ROOT, "utils", "save")
 UTILS_TS_DIR = os.path.join(PROJECT_ROOT, "utils", "troubleshoot")
+UTILS_TOOLS_DIR = os.path.join(PROJECT_ROOT, "utils", "tools")
 
-for p in (PROJECT_ROOT, AGENTS_DIR, UTILS_SAVE_DIR, UTILS_TS_DIR):
+for p in (PROJECT_ROOT, AGENTS_DIR, UTILS_SAVE_DIR, UTILS_TS_DIR, UTILS_TOOLS_DIR):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -38,12 +41,32 @@ upload_and_index_document = None
 list_uploaded_docs = None
 run_full_diagnostics = None
 check_agent_quouta = None
+exc_list_sheets = None
+exc_read_sheet = None
+exc_generate_sheet = None
+exc_add_sheet = None
+exc_update_data = None
+exc_remove_data = None
+exc_upload_bytes = None
+exc_build_quiz = None
+analytics_get_results = None
+analytics_evaluate = None
+queue_record_answers = None
+short_list_answers = None
+short_add_answer = None
+short_update_answer = None
+short_remove_answer = None
+short_seed_samples = None
+short_check_answer = None
 
 
 def _ensure_agents():
     global _AGENTS_LOADED, _AGENTS_ERROR
     global run_supporter_agent, generate_random_prompt, check_russian_translation, get_vector_db
     global upload_and_index_document, list_uploaded_docs, run_full_diagnostics, check_agent_quouta
+    global exc_list_sheets, exc_read_sheet, exc_generate_sheet, exc_add_sheet, exc_update_data, exc_remove_data, exc_upload_bytes, exc_build_quiz
+    global analytics_get_results, analytics_evaluate, queue_record_answers
+    global short_list_answers, short_add_answer, short_update_answer, short_remove_answer, short_seed_samples, short_check_answer
     if _AGENTS_LOADED:
         return True
     try:
@@ -61,6 +84,29 @@ def _ensure_agents():
             check_agent_quouta as _quota,
             run_full_diagnostics as _diag,
         )
+        from upload_exc import (
+            add_sheet as _exc_add,
+            build_quiz_from_data as _exc_quiz,
+            generate_sheet as _exc_gen,
+            list_sheets as _exc_list,
+            read_sheet as _exc_read,
+            remove_data as _exc_rem,
+            update_data as _exc_upd,
+            upload_excel_bytes as _exc_up,
+        )
+        from analytics import (
+            evaluate_learning_performance as _ana_eval,
+            get_percentages_answer as _ana_res,
+        )
+        from quiz_queue import record_quiz_answers as _q_rec
+        from short_answers import (
+            add_short_answer as _sa_add,
+            check_short_answer as _sa_chk,
+            list_short_answers as _sa_list,
+            remove_short_answer as _sa_rem,
+            seed_sample_short_answers as _sa_seed,
+            update_short_answer as _sa_upd,
+        )
 
         run_supporter_agent = _sup
         generate_random_prompt = _rnd
@@ -70,6 +116,23 @@ def _ensure_agents():
         list_uploaded_docs = _list_docs
         run_full_diagnostics = _diag
         check_agent_quouta = _quota
+        exc_list_sheets = _exc_list
+        exc_read_sheet = _exc_read
+        exc_generate_sheet = _exc_gen
+        exc_add_sheet = _exc_add
+        exc_update_data = _exc_upd
+        exc_remove_data = _exc_rem
+        exc_upload_bytes = _exc_up
+        exc_build_quiz = _exc_quiz
+        analytics_get_results = _ana_res
+        analytics_evaluate = _ana_eval
+        queue_record_answers = _q_rec
+        short_list_answers = _sa_list
+        short_add_answer = _sa_add
+        short_update_answer = _sa_upd
+        short_remove_answer = _sa_rem
+        short_seed_samples = _sa_seed
+        short_check_answer = _sa_chk
 
         get_vector_db()
         _AGENTS_LOADED = True
@@ -145,6 +208,47 @@ class RussianAppRequestHandler(SimpleHTTPRequestHandler):
             self._send_json(200, report)
             return
 
+        if route == "/api/exc/sheets":
+            if not _ensure_agents():
+                self._send_json(500, {"error": _AGENTS_ERROR})
+                return
+            self._send_json(200, {"sheets": exc_list_sheets()})
+            return
+
+        if route == "/api/exc/read":
+            if not _ensure_agents():
+                self._send_json(500, {"error": _AGENTS_ERROR})
+                return
+            from urllib.parse import parse_qs, urlparse
+            qs = parse_qs(urlparse(self.path).query)
+            sheet_name = qs.get("sheet", ["exercises.xlsx"])[0]
+            self._send_json(200, exc_read_sheet(sheet_name))
+            return
+
+        if route == "/api/exc/quiz":
+            if not _ensure_agents():
+                self._send_json(500, {"error": _AGENTS_ERROR})
+                return
+            from urllib.parse import parse_qs, urlparse
+            qs = parse_qs(urlparse(self.path).query)
+            sheet_name = qs.get("sheet", ["all"])[0]
+            self._send_json(200, exc_build_quiz(sheet_name))
+            return
+
+        if route == "/api/analytics/results":
+            if not _ensure_agents():
+                self._send_json(500, {"error": _AGENTS_ERROR})
+                return
+            self._send_json(200, analytics_get_results())
+            return
+
+        if route == "/api/short-answers/list":
+            if not _ensure_agents():
+                self._send_json(500, {"error": _AGENTS_ERROR})
+                return
+            self._send_json(200, short_list_answers())
+            return
+
         super().do_GET()
 
     def do_POST(self):
@@ -213,6 +317,101 @@ class RussianAppRequestHandler(SimpleHTTPRequestHandler):
             if route == "/api/troubleshoot/quota":
                 report = run_full_diagnostics(port=PORT, check_quota=True)
                 self._send_json(200, report)
+                return
+
+            if route == "/api/exc/generate":
+                res = exc_generate_sheet(data.get("sheet_name", "exercises.xlsx"), data.get("frame", {}))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/exc/add":
+                res = exc_add_sheet(data.get("sheet_name", "exercises.xlsx"), data.get("frame", {}))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/exc/update":
+                raw_frame = data.get("frame", [])
+                frame_list = (
+                    [
+                        raw_frame.get("exercise") if raw_frame.get("exercise") is not None else raw_frame.get("excercise", ""),
+                        raw_frame.get("result", ""),
+                        raw_frame.get("answers", ""),
+                    ]
+                    if isinstance(raw_frame, dict)
+                    else raw_frame
+                )
+                res = exc_update_data(
+                    data.get("sheet_name", "exercises.xlsx"),
+                    int(data.get("exc_id", 0)),
+                    frame_list,
+                )
+                self._send_json(200, res)
+                return
+
+            if route == "/api/exc/remove":
+                res = exc_remove_data(
+                    data.get("sheet_name", "exercises.xlsx"),
+                    int(data.get("exc_id", 0)),
+                )
+                self._send_json(200, res)
+                return
+
+            if route == "/api/exc/upload":
+                filename = data.get("filename", "exercises.xlsx")
+                b64_content = data.get("content_base64", "")
+                if "," in b64_content and b64_content.startswith("data:"):
+                    b64_content = b64_content.split(",", 1)[1]
+                raw_bytes = base64.b64decode(b64_content)
+                res = exc_upload_bytes(filename, raw_bytes)
+                self._send_json(200, res)
+                return
+
+            if route == "/api/analytics/save":
+                items = data.get("items", [])
+                append = bool(data.get("append", True))
+                self._send_json(200, queue_record_answers(items, append=append))
+                return
+
+            if route == "/api/analytics/evaluate":
+                web_history = data.get("history", [])
+                self._send_json(200, analytics_evaluate(web_history=web_history))
+                return
+
+            if route == "/api/short-answers/add":
+                res = short_add_answer(
+                    context=data.get("context", ""),
+                    answers=data.get("answers", ""),
+                    exc_id=data.get("exc_id"),
+                )
+                self._send_json(200, res)
+                return
+
+            if route == "/api/short-answers/update":
+                res = short_update_answer(
+                    exc_id=int(data.get("exc_id", 0)),
+                    context=data.get("context", ""),
+                    answers=data.get("answers", ""),
+                )
+                self._send_json(200, res)
+                return
+
+            if route == "/api/short-answers/remove":
+                res = short_remove_answer(exc_id=int(data.get("exc_id", 0)))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/short-answers/seed":
+                res = short_seed_samples(overwrite=bool(data.get("overwrite", False)))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/short-answers/check":
+                res = short_check_answer(
+                    user_answer=data.get("user_answer", ""),
+                    expected_answer=data.get("expected_answer", ""),
+                    exc_id=data.get("exc_id"),
+                )
+                self._send_json(200, res)
                 return
 
             self._send_json(404, {"error": f"Unknown API route: {route}"})
